@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22.1)
-project(thashlib VERSION 0.1.1 LANGUAGES C)
+project(thashlib VERSION 0.1.2 LANGUAGES C)
 
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
@@ -23,6 +23,7 @@ else()
 endif()
 install(TARGETS thashlib LIBRARY DESTINATION lib/thashlib${PROJECT_VERSION}
     ARCHIVE DESTINATION lib/thashlib${PROJECT_VERSION} RUNTIME DESTINATION lib/thashlib${PROJECT_VERSION})
+install(FILES src/library.h DESTINATION include/thashlib)
 install(FILES README.md LICENSE DESTINATION share/doc/thashlib)
 
 include(CTest)
