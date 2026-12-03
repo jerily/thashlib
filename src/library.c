@@ -72,6 +72,66 @@ static int DigestCmd(ClientData data, Tcl_Interp *interp, int objc, Tcl_Obj *con
     return BytesResult(interp, digest, (Tcl_Size)digestLength, hexOutput);
 }
 
+/* Read from the current position of a blocking, binary Tcl channel. */
+int Thashlib_DigestChannel(Tcl_Interp *interp, Tcl_Channel channel, const char *algorithm, int hexOutput) {
+    unsigned char buffer[65536], digest[EVP_MAX_MD_SIZE];
+    unsigned int length;
+    int status = TCL_ERROR;
+    ERR_clear_error();
+    EVP_MD *md = EVP_MD_fetch(NULL, algorithm, NULL);
+    EVP_MD_CTX *ctx = EVP_MD_CTX_new();
+    if (!md || !ctx || !EVP_DigestInit_ex(ctx, md, NULL)) {
+        OpenSSLError(interp, algorithm);
+        goto done;
+    }
+    if (EVP_MD_get_size(md) <= 0 || EVP_MD_get_size(md) > EVP_MAX_MD_SIZE) {
+        Tcl_SetObjResult(interp, Tcl_NewStringObj("unsupported digest size", -1));
+        Tcl_SetErrorCode(interp, "THASHLIB", "LENGTH", NULL);
+        goto done;
+    }
+    for (;;) {
+        Tcl_Size count = Tcl_Read(channel, (char *)buffer, sizeof(buffer));
+        if (count < 0) {
+            Tcl_SetObjResult(interp, Tcl_ObjPrintf("could not read file: %s", Tcl_PosixError(interp)));
+            goto done;
+        }
+        if (count == 0) {
+            if (Tcl_Eof(channel)) break;
+            Tcl_SetObjResult(interp, Tcl_NewStringObj("file digest requires a blocking channel", -1));
+            goto done;
+        }
+        if (!EVP_DigestUpdate(ctx, buffer, (size_t)count)) {
+            OpenSSLError(interp, algorithm);
+            goto done;
+        }
+    }
+    if (!EVP_DigestFinal_ex(ctx, digest, &length)) {
+        OpenSSLError(interp, algorithm);
+        goto done;
+    }
+    status = BytesResult(interp, digest, (Tcl_Size)length, hexOutput);
+done:
+    EVP_MD_CTX_free(ctx);
+    EVP_MD_free(md);
+    return status;
+}
+
+static int FileDigestCmd(ClientData data, Tcl_Interp *interp, int objc, Tcl_Obj *const objv[]) {
+    int hexOutput = objc == 3 && strcmp(Tcl_GetString(objv[1]), "-hex") == 0;
+    if (objc != 2 && !hexOutput) {
+        Tcl_WrongNumArgs(interp, 1, objv, "?-hex? path");
+        return TCL_ERROR;
+    }
+    Tcl_Channel channel = Tcl_FSOpenFileChannel(interp, objv[objc - 1], "rb", 0);
+    if (!channel) return TCL_ERROR;
+    int status = Thashlib_DigestChannel(interp, channel, (const char *)data, hexOutput);
+    if (Tcl_Close(NULL, channel) != TCL_OK && status == TCL_OK) {
+        Tcl_SetObjResult(interp, Tcl_ObjPrintf("could not close file: %s", Tcl_PosixError(interp)));
+        return TCL_ERROR;
+    }
+    return status;
+}
+
 static int HmacCmd(ClientData data, Tcl_Interp *interp, int objc, Tcl_Obj *const objv[]) {
     (void)data;
     int hexOutput = objc == 4 && strcmp(Tcl_GetString(objv[1]), "-hex") == 0;
@@ -191,6 +251,11 @@ int Thashlib_Init(Tcl_Interp *interp) {
     Tcl_CreateObjCommand(interp, "::thashlib::sha384", DigestCmd, (ClientData)"SHA384", NULL);
     Tcl_CreateObjCommand(interp, "::thashlib::sha512", DigestCmd, (ClientData)"SHA512", NULL);
     Tcl_CreateObjCommand(interp, "::thashlib::md5", DigestCmd, (ClientData)"MD5", NULL);
+    Tcl_CreateObjCommand(interp, "::thashlib::sha1_file", FileDigestCmd, (ClientData)"SHA1", NULL);
+    Tcl_CreateObjCommand(interp, "::thashlib::sha256_file", FileDigestCmd, (ClientData)"SHA256", NULL);
+    Tcl_CreateObjCommand(interp, "::thashlib::sha384_file", FileDigestCmd, (ClientData)"SHA384", NULL);
+    Tcl_CreateObjCommand(interp, "::thashlib::sha512_file", FileDigestCmd, (ClientData)"SHA512", NULL);
+    Tcl_CreateObjCommand(interp, "::thashlib::md5_file", FileDigestCmd, (ClientData)"MD5", NULL);
     Tcl_CreateObjCommand(interp, "::thashlib::hmac_sha256", HmacCmd, NULL, NULL);
     Tcl_CreateObjCommand(interp, "::thashlib::random_bytes", RandomCmd, NULL, NULL);
     Tcl_CreateObjCommand(interp, "::thashlib::constant_time_equal", ConstantTimeEqualCmd, NULL, NULL);

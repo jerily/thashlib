@@ -441,4 +441,36 @@ test constant-comparison {binary equality, different lengths and empty buffers} 
         [::thashlib::constant_time_equal $value [binary decode hex 00ff80]] \
         [::thashlib::constant_time_equal {} {}]
 } -result {1 0 0 1}
+foreach algorithm {sha1 sha256 sha384 sha512 md5} {
+    test ${algorithm}-file {File and byte digests agree across chunk boundaries} -body {
+        set channel [file tempfile path]
+        try {
+            fconfigure $channel -translation binary
+            set bytes {}
+            foreach addition [list {} [string repeat [binary decode hex 00ff0d0a] 16384] [binary decode hex 1a80]] {
+                puts -nonewline $channel $addition
+                flush $channel
+                append bytes $addition
+                set expected [::thashlib::${algorithm} -hex $bytes]
+                set raw [::thashlib::${algorithm}_file $path]
+                set hex [::thashlib::${algorithm}_file -hex $path]
+                if {[binary encode hex $raw] ne $expected || $hex ne $expected} {
+                    error "digest mismatch at [string length $bytes] bytes"
+                }
+            }
+        } finally {
+            close $channel
+            file delete $path
+        }
+    } -result {}
+
+    test ${algorithm}-file-missing {A missing file reports an error} -body {
+        set channel [file tempfile path]
+        close $channel
+        file delete $path
+        catch {::thashlib::${algorithm}_file $path} message options
+        lrange [dict get $options -errorcode] 0 1
+    } -result {POSIX ENOENT}
+}
+
 ::tcltest::cleanupTests

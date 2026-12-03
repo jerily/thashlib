@@ -14,7 +14,7 @@ ttrek install thashlib
 ```
 
 ```tcl
-package require thashlib 0.1.1
+package require thashlib 0.1.2
 set bytes [encoding convertto utf-8 "Hello, world!"]
 puts [::thashlib::sha256 -hex $bytes]
 ```
@@ -29,10 +29,18 @@ puts [::thashlib::sha256 -hex $bytes]
 | `::thashlib::sha384 ?-hex? bytes` | 48-byte SHA-384 digest (since 0.1.1). |
 | `::thashlib::sha512 ?-hex? bytes` | 64-byte SHA-512 digest. |
 | `::thashlib::md5 ?-hex? bytes` | 16-byte MD5 digest. |
+| `::thashlib::sha1_file ?-hex? path` | SHA-1 digest of the file. |
+| `::thashlib::sha256_file ?-hex? path` | SHA-256 digest of the file. |
+| `::thashlib::sha384_file ?-hex? path` | SHA-384 digest of the file. |
+| `::thashlib::sha512_file ?-hex? path` | SHA-512 digest of the file. |
+| `::thashlib::md5_file ?-hex? path` | MD5 digest of the file. |
 | `::thashlib::hmac_sha256 ?-hex? key bytes` | 32-byte HMAC-SHA256 using the supplied key bytes. |
 | `::thashlib::constant_time_equal a b` | Byte-array equality using OpenSSL CRYPTO_memcmp for equal lengths; unequal lengths return false (since 0.1.1). |
 | `::thashlib::hex_encode bytes` | Lowercase hexadecimal string without separators. |
 | `::thashlib::hex_decode hex_encoded_string` | Decoded bytes; accepts uppercase or lowercase digits. |
+
+File digests (since 0.1.2) read binary data in 64 KiB chunks. For example,
+`::thashlib::sha256_file -hex archive.tar.gz` returns the lowercase SHA-256 checksum.
 
 Digest and HMAC commands return Tcl byte arrays by default; `-hex` returns
 lowercase hexadecimal instead, like Python hashlib's `hexdigest()`. Random and
@@ -80,6 +88,12 @@ For static embedding, configure with `-DBUILD_SHARED_LIBS=OFF`. Link the resulti
 archive with Tcl and OpenSSL libcrypto and register `Thashlib_Init` with your Tcl
 application. Static installs omit the dynamic-loading `pkgIndex.tcl`. The static
 test executable exercises the same command tests through an embedded interpreter.
+
+C callers can include `<thashlib/library.h>` and use
+`Thashlib_DigestChannel(interp, channel, "SHA256", hexOutput)` with a readable,
+blocking binary Tcl channel. It reads from the current position to EOF and
+leaves the channel open. On success it returns `TCL_OK` and sets the interpreter
+result to the digest (`hexOutput` selects lowercase hex).
 
 ## License
 

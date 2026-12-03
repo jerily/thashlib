@@ -11,6 +11,7 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
+EXTERN int Thashlib_DigestChannel(Tcl_Interp *interp, Tcl_Channel channel, const char *algorithm, int hexOutput);
 EXTERN int Thashlib_Init(Tcl_Interp *interp);
 #ifdef __cplusplus
 }

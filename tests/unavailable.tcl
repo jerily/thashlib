@@ -8,6 +8,12 @@ foreach command {
     if {![catch $command message options]} {error "expected OpenSSL failure: $command"}
     if {[dict get $options -errorcode] ne {THASHLIB OPENSSL}} {error $options}
 }
+foreach algorithm {sha1 sha256 sha384 sha512 md5} {
+    if {![catch {::thashlib::${algorithm}_file [info script]} message options]} {
+        error "expected OpenSSL failure for ${algorithm}_file"
+    }
+    if {[dict get $options -errorcode] ne {THASHLIB OPENSSL}} {error $options}
+}
 if {[::thashlib::hex_encode [::thashlib::hex_decode 00AaFF]] ne "00aaff"} {
     error "hex conversions should work without an OpenSSL provider"
 }
